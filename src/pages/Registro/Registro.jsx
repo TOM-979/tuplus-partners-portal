@@ -6,6 +6,8 @@ import Badge from '../../components/Badge/Badge.jsx'
 import Icon from '../../components/Icon/Icon.jsx'
 import { Cargando, ErrorEstado } from '../../components/Estado/Estado.jsx'
 import { api, ApiError } from '../../lib/api.js'
+import { EXPERIENCIA, DISPONIBILIDAD } from '../../lib/postulacion.js'
+import { empaquetarBorrador, leerBorrador } from '../../lib/seguridad.js'
 
 // Postulación a la Red en pasos (WEB-02, RF-03 y RF-04).
 // El primer formulario NO pide documento de identidad ni datos bancarios (minimización por etapa).
@@ -21,14 +23,17 @@ const ESTADO_INFO = {
   activa: { label: 'Operación activa', tone: 'gold' },
 }
 
-const EXPERIENCIA = [['sin_experiencia', 'Sin experiencia'], ['menos_1', 'Menos de 1 año'], ['1_3', '1 a 3 años'], ['mas_3', 'Más de 3 años']]
-const DISPONIBILIDAD = [['hasta_5', 'Hasta 5 horas'], ['5_10', '5 a 10 horas'], ['10_20', '10 a 20 horas'], ['mas_20', 'Más de 20 horas']]
 
 const empty = { nombre: '', correo: '', telefono: '', territorio: '', experiencia: '', sectores: '', disponibilidad: '', motivo: '', privacidad: false, terminos: false }
 
 function loadDraft() {
-  try { return { ...empty, ...JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'), privacidad: false, terminos: false } } catch { return empty }
+  try {
+    const guardado = leerBorrador(localStorage.getItem(DRAFT_KEY), Date.now())
+    if (!guardado) localStorage.removeItem(DRAFT_KEY) // vencido o ilegible: no se conservan datos personales
+    return { ...empty, ...guardado }
+  } catch { return empty }
 }
+const tieneDatos = (d) => Object.values(d).some((v) => typeof v === 'string' && v.trim())
 
 const rules = {
   nombre: (v) => (v.trim().length < 3 ? 'Escribe tu nombre completo.' : ''),
@@ -67,14 +72,17 @@ export default function Registro() {
 
   // Borrador en este navegador, sin los consentimientos
   useEffect(() => {
+    if (sent || !tieneDatos(data)) { setSaved(false); return }
     const t = setTimeout(() => {
-      try {
-        const { privacidad, terminos, ...rest } = data
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(rest)); setSaved(true)
-      } catch { setSaved(false) }
+      try { localStorage.setItem(DRAFT_KEY, empaquetarBorrador(data, Date.now())); setSaved(true) } catch { setSaved(false) }
     }, 500)
     return () => clearTimeout(t)
-  }, [data])
+  }, [data, sent])
+
+  const borrarBorrador = () => {
+    try { localStorage.removeItem(DRAFT_KEY) } catch { /* sin almacenamiento */ }
+    setData(empty); setErrors({}); setErrorEnvio(''); setStep(0)
+  }
 
   useEffect(() => { headingRef.current?.focus() }, [step, sent])
 
@@ -169,9 +177,9 @@ export default function Registro() {
 
         {step === 0 && (
           <div className="apply__fields">
-            <Field id="nombre" label="Nombre completo" error={errors.nombre}>{input('nombre', { autoComplete: 'name' })}</Field>
-            <Field id="correo" label="Correo electrónico" error={errors.correo}>{input('correo', { type: 'email', autoComplete: 'email', inputMode: 'email' })}</Field>
-            <Field id="telefono" label="Teléfono o WhatsApp" hint="Ejemplo: +51 987 654 321" error={errors.telefono}>{input('telefono', { type: 'tel', autoComplete: 'tel', inputMode: 'tel' })}</Field>
+            <Field id="nombre" label="Nombre completo" error={errors.nombre}>{input('nombre', { autoComplete: 'name', maxLength: 120 })}</Field>
+            <Field id="correo" label="Correo electrónico" error={errors.correo}>{input('correo', { type: 'email', autoComplete: 'email', inputMode: 'email', maxLength: 160 })}</Field>
+            <Field id="telefono" label="Teléfono o WhatsApp" hint="Ejemplo: +51 987 654 321" error={errors.telefono}>{input('telefono', { type: 'tel', autoComplete: 'tel', inputMode: 'tel', maxLength: 20 })}</Field>
           </div>
         )}
 
@@ -201,7 +209,7 @@ export default function Registro() {
             <Field id="experiencia" label="Experiencia en ventas a empresas" error={errors.experiencia}>
               {select('experiencia', EXPERIENCIA)}
             </Field>
-            <Field id="sectores" label="Sectores que conoces (opcional)" hint="Ejemplo: salud, educación, comercio">{input('sectores')}</Field>
+            <Field id="sectores" label="Sectores que conoces (opcional)" hint="Ejemplo: salud, educación, comercio">{input('sectores', { maxLength: 255 })}</Field>
             <Field id="disponibilidad" label="Horas por semana que puedes dedicar" error={errors.disponibilidad}>
               {select('disponibilidad', DISPONIBILIDAD)}
             </Field>
@@ -240,7 +248,12 @@ export default function Registro() {
 
         <div className="apply__actions">
           {step > 0 && <button type="button" className="btn btn-ghost" onClick={back} disabled={enviando}>Volver</button>}
-          <span className="apply__saved" aria-live="polite">{saved && step < 4 ? 'Borrador guardado en este navegador' : ''}</span>
+          <div className="apply__saved" aria-live="polite">
+            {saved && <>
+              <span>Borrador guardado 24 horas en este equipo.</span>
+              <button type="button" className="apply__borrar" onClick={borrarBorrador} disabled={enviando}>Borrar mis datos</button>
+            </>}
+          </div>
           {step < steps.length - 1
             ? <button key="continuar" type="button" className="btn btn-primary" onClick={next}>Continuar</button>
             : <button key="enviar" type="button" className="btn btn-gold" onClick={submit} disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar postulación'}</button>}

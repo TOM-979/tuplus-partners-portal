@@ -1,0 +1,2 @@
+.form-clave { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
+.form-clave .btn { justify-self: start; max-width: 100%; min-height: var(--touch); white-space: normal; text-align: center; }

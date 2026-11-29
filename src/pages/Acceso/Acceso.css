@@ -36,10 +36,7 @@
 .access__card .field input { min-height: 52px; padding: 12px 16px; border-radius: 12px; }
 .access__card .field input::placeholder { color: #8290a3; }
 .access__card .field input:focus-visible { outline: none; border-color: var(--gold-500); box-shadow: 0 0 0 3px rgba(203, 157, 84, 0.22); }
-.access__password { position: relative; }
-.access__card .access__password input { padding-right: 52px; }
-.access__password-toggle { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); transition: background-color 180ms ease, color 180ms ease; }
-.access__password-toggle:hover { background: var(--bg); color: var(--navy-900); }
+.access__olvido { justify-self: end; display: inline-flex; align-items: center; min-height: var(--touch); margin-top: -14px; color: var(--navy-900); font-size: var(--text-sm); font-weight: 600; }
 .access__submit { position: relative; width: 100%; min-height: 52px; border-radius: 12px; gap: 12px; transition: background-color 180ms ease, box-shadow 180ms ease; }
 .access__submit:not(:disabled):hover { box-shadow: 0 4px 12px rgba(10, 21, 44, 0.12); }
 .access__arrow { font-family: var(--font-text); font-size: 22px; font-weight: 400; line-height: 1; }

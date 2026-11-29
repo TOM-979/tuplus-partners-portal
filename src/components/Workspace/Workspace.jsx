@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import "./Workspace.css";
+import { celdaCsv } from "../../lib/seguridad.js";
 export function Input({ label, children, ...props }) {
   return (
     <label className="work-field">
@@ -63,14 +64,8 @@ export const fecha = (v) =>
     ? new Date(v).toLocaleDateString("es-PE", { timeZone: "UTC" })
     : "Sin fecha";
 export function downloadCsv(name, rows) {
-  const escape = (v) =>
-    '"' +
-    String(v ?? "")
-      .replace(/^[=+@\-\t\r]/, "'$&")
-      .replaceAll('"', '""') +
-    '"';
   const blob = new Blob(
-    ["\uFEFF" + rows.map((r) => r.map(escape).join(";")).join("\r\n")],
+    ["\uFEFF" + rows.map((r) => r.map(celdaCsv).join(";")).join("\r\n")],
     { type: "text/csv;charset=utf-8" },
   );
   const url = URL.createObjectURL(blob),

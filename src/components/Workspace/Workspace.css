@@ -47,6 +47,8 @@
 .work-prose { white-space: pre-wrap; margin-top: var(--space-2); color: var(--ink-2); line-height: 1.65; }
 .work-inline { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
 
+.work-form-title ~ .work-fields > :first-child, .work-subcard > .work-fields > :first-child:nth-last-child(3) { grid-column: 1 / -1; }
+
 /* Evaluaciones */
 .work-option {
   display: flex; gap: var(--space-3); align-items: center; padding: 12px 14px; margin-top: var(--space-2);
@@ -78,8 +80,8 @@
   .work-row { align-items: flex-start; flex-wrap: wrap; }
   .work-cert { padding: var(--space-5); }
   .work-metrics { gap: 10px; }
-  .work-tabs { justify-self: stretch; }
-  .work-tabs button { flex: 1; padding: 8px 10px; }
+  .work-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: stretch; overflow: visible; }
+  .work-tabs button { min-height: var(--touch); padding: 8px 10px; white-space: normal; line-height: 1.25; }
 }
 @media print {
   body:has(.work-cert) * { visibility: hidden; }

@@ -1,0 +1,14 @@
+.confirmar {
+  overscroll-behavior: contain;
+  width: min(440px, calc(100vw - 32px)); padding: var(--space-6); border: 0; border-radius: var(--radius-lg);
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg);
+  opacity: 0; transform: scale(0.96);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete;
+}
+.confirmar[open] { opacity: 1; transform: none; transition-duration: 220ms; }
+@starting-style { .confirmar[open] { opacity: 0; transform: scale(0.96); } }
+.confirmar::backdrop { background: rgba(10, 21, 44, 0.55); }
+.confirmar p { margin-top: var(--space-3); color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.confirmar__acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-6); }
+.confirmar__acciones .btn { min-height: var(--touch); }
+@media (max-width: 480px) { .confirmar__acciones .btn { flex: 1 1 100%; } }

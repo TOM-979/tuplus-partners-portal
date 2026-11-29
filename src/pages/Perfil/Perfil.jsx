@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import './Perfil.css'
 import PageHeader from '../../components/PageHeader/PageHeader.jsx'
-import Field from '../../components/Field/Field.jsx'
+import FormularioContrasena from '../../components/FormularioContrasena/FormularioContrasena.jsx'
 import Icon from '../../components/Icon/Icon.jsx'
 import Badge from '../../components/Badge/Badge.jsx'
 import { Cargando, ErrorEstado, Vacio } from '../../components/Estado/Estado.jsx'
@@ -19,17 +19,13 @@ const ACCION_TEXTO = {
 }
 
 export default function Perfil() {
-  const { usuario, cambiarContrasena } = useAuth()
+  const { usuario } = useAuth()
   const esDireccion = usuario.rol === 'direccion'
   const [perfil, setPerfil] = useState(null)
   const [historial, setHistorial] = useState(null)
   const [estado, setEstado] = useState({ cargando: true, error: '' })
 
-  const [actual, setActual] = useState('')
-  const [nueva, setNueva] = useState('')
-  const [errorClave, setErrorClave] = useState('')
   const [mensajeClave, setMensajeClave] = useState('')
-  const [guardando, setGuardando] = useState(false)
 
   const cargar = () => {
     if (esDireccion) { setPerfil({}); setHistorial([]); setEstado({ cargando: false, error: '' }); return }
@@ -40,20 +36,6 @@ export default function Perfil() {
       .finally(() => setEstado((e) => ({ ...e, cargando: false })))
   }
   useEffect(cargar, [])
-
-  const guardarClave = async (e) => {
-    e.preventDefault()
-    setErrorClave(''); setMensajeClave(''); setGuardando(true)
-    try {
-      await cambiarContrasena(actual, nueva)
-      setMensajeClave('Tu contraseña se cambió correctamente.')
-      setActual(''); setNueva('')
-    } catch (err) {
-      setErrorClave(err instanceof ApiError ? err.message : 'No se pudo cambiar tu contraseña.')
-    } finally {
-      setGuardando(false)
-    }
-  }
 
   if (estado.cargando) return <div className="card"><Cargando texto="Cargando tu perfil…" /></div>
   if (estado.error) return <div className="card"><ErrorEstado mensaje={estado.error} onReintentar={cargar} /></div>
@@ -122,19 +104,11 @@ export default function Perfil() {
 
         <section className="card" aria-labelledby="seguridad">
           <h2 id="seguridad">Seguridad</h2>
-          <p className="muted profile-note">Cambia tu contraseña cuando lo necesites. Usa al menos 8 caracteres.</p>
-          <form className="profile-form" onSubmit={guardarClave} noValidate>
-            <Field id="actual" label="Contraseña actual">
-              {(a) => <input {...a} type="password" autoComplete="current-password" required value={actual} onChange={(e) => setActual(e.target.value)} />}
-            </Field>
-            <Field id="nueva" label="Nueva contraseña" hint="Mínimo 8 caracteres">
-              {(a) => <input {...a} type="password" autoComplete="new-password" required minLength={8} value={nueva} onChange={(e) => setNueva(e.target.value)} />}
-            </Field>
-            {errorClave && <p className="field__error" role="alert">{errorClave}</p>}
-            <button type="submit" className="btn btn-primary" disabled={guardando || !actual || nueva.length < 8}>{guardando ? 'Guardando…' : 'Guardar nueva contraseña'}</button>
-          </form>
+          <p className="muted profile-note">Cambia tu contraseña cuando lo necesites y no uses la misma en otros sitios.</p>
+          <FormularioContrasena onListo={() => setMensajeClave('Tu contraseña se cambió correctamente. Cerramos tus otras sesiones.')} />
         </section>
 
+        <div className="profile-side">
         <section className="card" aria-labelledby="atajos">
           <h2 id="atajos">Accesos rápidos</h2>
           <ul className="profile-links">
@@ -157,6 +131,7 @@ export default function Perfil() {
             <p className="muted profile-note">El ascenso lo decide la Dirección, evaluando resultados, documentación y conducta.</p>
           </section>
         )}
+        </div>
 
         {!esDireccion && (
           <section className="card profile-wide" aria-labelledby="historial">

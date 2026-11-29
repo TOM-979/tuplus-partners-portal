@@ -1,0 +1,2 @@
+.partner-historial { display: grid; font-size: var(--text-sm); }
+.partner-historial li { padding: var(--space-3) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

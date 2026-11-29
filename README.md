@@ -23,6 +23,7 @@ Entra con una cuenta real creada en la API (no hay cuentas ni datos de ejemplo).
 | Ruta | Pantalla | Quién la ve | De dónde vienen los datos |
 |---|---|---|---|
 | `/acceso` | Inicio de sesión (con doble verificación para Dirección) | Todos | `POST /auth/login`, `POST /auth/codigo` |
+| `/recuperar` · `/restablecer` | Recuperar la contraseña con un enlace por correo | Todos (público) | `POST /auth/recuperar`, `POST /auth/restablecer` |
 | `/postulacion` | Postulación a la Red en 5 pasos | Todos (público) | `GET /territorios`, `POST /postulaciones` |
 | `/` | Panel comercial personalizado | Partner | `GET /perfil`, `GET /crm`, `GET /academia/cursos` |
 | `/perfil` | Perfil, código, rango e historial de cambios | Partner / Líder Regional | `GET /perfil`, `GET /perfil/historial`, `PATCH /auth/contrasena` |
@@ -63,8 +64,21 @@ public/             logo claro, logo para fondo oscuro, colibrí y favicon
 
 - El token (JWT) que entrega la API se guarda en `localStorage` y se manda en cada solicitud.
 - Si la API responde que la sesión no es válida (401), el portal cierra sesión solo y explica por qué en `/acceso`.
-- Si no hay actividad del mouse/teclado por `VITE_INACTIVIDAD_MINUTOS` (30 por defecto, configurable en `.env`), cierra sesión solo, por seguridad.
+- Tras `VITE_INACTIVIDAD_MINUTOS` sin actividad (30 por defecto) se cierra la sesión, también si el navegador estuvo cerrado o el equipo suspendido.
+- Cerrar sesión en una pestaña la cierra en todas, y también la cierra en el servidor. El plazo de inactividad (`VITE_INACTIVIDAD_MINUTOS`) debe coincidir con `INACTIVIDAD_MINUTOS` de la API.
+- Quien entra con la contraseña temporal debe cambiarla antes de ver el portal. "¿Olvidaste tu contraseña?" envía un enlace de un solo uso (30 minutos).
 - Dirección debe confirmar un código de 6 dígitos enviado a su correo antes de entrar (doble verificación).
+
+## Seguridad y privacidad
+
+- **Cabeceras** (`vercel.json`): el portal no se puede incrustar en otros sitios, no envía la dirección de origen, no usa cámara, micrófono ni ubicación y pide no ser indexado por buscadores.
+- **Política de contenido** (`vite.config.js`): se genera al compilar; solo permite cargar archivos propios y conectar con `VITE_API_URL`. Si cambia la URL de la API, hay que volver a desplegar. Para sumar un servicio externo (analítica, video incrustado), añádelo en `politicaContenido` (`src/lib/seguridad.js`).
+- **Borrador de postulación:** queda 24 horas en el navegador, sin los consentimientos, y se puede borrar desde el formulario.
+- **Decisiones sensibles:** activar o descartar postulaciones, cambiar convocatorias y publicar cursos piden confirmación.
+- **API:** lo corregido, el orden de despliegue y lo pendiente están en `integrations/partners-api/CORRECCIONES-SEGURIDAD.md`.
+- **Pendiente legal:** el aviso de privacidad y los términos que acepta la postulación todavía no están publicados.
+
+Pruebas de las reglas de seguridad: `npm test`.
 
 ## Marca
 

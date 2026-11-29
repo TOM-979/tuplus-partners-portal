@@ -11,8 +11,11 @@ import Crm from './pages/Crm/Crm.jsx'
 import Gestion from './pages/Gestion/Gestion.jsx'
 import Direccion from './pages/Direccion/Direccion.jsx'
 import NoEncontrado from './pages/NoEncontrado/NoEncontrado.jsx'
+import Recuperar from './pages/Cuenta/Recuperar.jsx'
+import Restablecer from './pages/Cuenta/Restablecer.jsx'
+import CambioObligatorio from './pages/Cuenta/CambioObligatorio.jsx'
 import { useAuth } from './context/AuthContext.jsx'
-import { Cargando } from './components/Estado/Estado.jsx'
+import { Cargando, ErrorEstado } from './components/Estado/Estado.jsx'
 import AvisoConexion from './components/AvisoConexion/AvisoConexion.jsx'
 
 // Rutas protegidas por rol. El servidor vuelve a validar cada permiso: esto solo oculta la pantalla.
@@ -23,13 +26,23 @@ function SoloPara({ roles, children }) {
 }
 
 export default function App() {
-  const { usuario, cargando } = useAuth()
+  const { usuario, cargando, errorSesion, recuperarSesion, salir } = useAuth()
 
   if (cargando) {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
         <Cargando texto="Cargando el portal…" />
       </div>
+    )
+  }
+
+  // Hay una sesión guardada pero no se pudo comprobar (sin red o servidor caído)
+  if (!usuario && errorSesion) {
+    return (
+      <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 8 }}>
+        <ErrorEstado mensaje={errorSesion} onReintentar={recuperarSesion} />
+        <button type="button" className="btn btn-ghost" onClick={() => salir()}>Cerrar sesión</button>
+      </main>
     )
   }
 
@@ -41,7 +54,24 @@ export default function App() {
           <Route element={<PublicLayout />}>
             <Route path="/acceso" element={<Acceso />} />
             <Route path="/postulacion" element={<Registro />} />
+            <Route path="/recuperar" element={<Recuperar />} />
+            <Route path="/restablecer" element={<Restablecer />} />
             <Route path="*" element={<Navigate to="/acceso" replace />} />
+          </Route>
+        </Routes>
+      </>
+    )
+  }
+
+  // Con la contraseña temporal no se ve nada más hasta cambiarla
+  if (usuario.debeCambiarContrasena) {
+    return (
+      <>
+        <AvisoConexion />
+        <Routes>
+          <Route element={<PublicLayout />}>
+            <Route path="/restablecer" element={<Restablecer />} />
+            <Route path="*" element={<CambioObligatorio />} />
           </Route>
         </Routes>
       </>
@@ -53,6 +83,8 @@ export default function App() {
       <AvisoConexion />
       <Routes>
       <Route element={<PublicLayout />}>
+        <Route path="/restablecer" element={<Restablecer />} />
+        <Route path="/recuperar" element={<Navigate to="/perfil" replace />} />
         <Route path="/acceso" element={<Navigate to="/" replace />} />
         <Route path="/postulacion" element={<Registro />} />
       </Route>

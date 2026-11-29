@@ -4,7 +4,8 @@ import './Acceso.css'
 import Icon from '../../components/Icon/Icon.jsx'
 import Field from '../../components/Field/Field.jsx'
 import Logo from '../../components/Logo/Logo.jsx'
-import { useAuth, ApiError } from '../../context/AuthContext.jsx'
+import CampoContrasena from '../../components/CampoContrasena/CampoContrasena.jsx'
+import { useAuth, ApiError, INACTIVIDAD_MIN } from '../../context/AuthContext.jsx'
 
 const MOTIVOS = {
   vencida: 'Tu sesión venció o no es válida. Vuelve a iniciar sesión.',
@@ -17,7 +18,6 @@ export default function Acceso() {
 
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
-  const [mostrarContrasena, setMostrarContrasena] = useState(false)
   const [paso, setPaso] = useState('credenciales') // 'credenciales' | 'codigo'
   const [usuarioId, setUsuarioId] = useState(null)
   const [codigo, setCodigo] = useState('')
@@ -29,7 +29,7 @@ export default function Acceso() {
     setError(''); setEnviando(true); limpiarMotivoSalida()
     try {
       const r = await iniciarSesion(correo.trim().toLowerCase(), contrasena)
-      if (r.requiereCodigo) { setUsuarioId(r.usuarioId); setPaso('codigo') }
+      if (r.requiereCodigo) { setUsuarioId(r.usuarioId); setContrasena(''); setPaso('codigo') }
       else navigate('/')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo iniciar sesión. Inténtalo de nuevo.')
@@ -86,19 +86,10 @@ export default function Acceso() {
             </div>
             <div className="access__fields">
               <Field id="correo" label="Correo electrónico">
-                {(a) => <input {...a} type="email" name="correo" autoComplete="email" inputMode="email" spellCheck={false} placeholder="nombre@tuplus.pe" required value={correo} onChange={(e) => setCorreo(e.target.value)} />}
+                {(a) => <input {...a} type="email" name="correo" autoComplete="email" inputMode="email" spellCheck={false} maxLength={160} placeholder="nombre@tuplus.pe" required value={correo} onChange={(e) => setCorreo(e.target.value)} />}
               </Field>
-              <Field id="contrasena" label="Contraseña">
-                {(a) => <div className="access__password">
-                  <input {...a} type={mostrarContrasena ? 'text' : 'password'} autoComplete="current-password" required value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
-                  <button type="button" className="access__password-toggle" aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={mostrarContrasena} aria-controls="contrasena" onClick={() => setMostrarContrasena((v) => !v)}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />
-                      {mostrarContrasena && <path d="m3 3 18 18" />}
-                    </svg>
-                  </button>
-                </div>}
-              </Field>
+              <CampoContrasena id="contrasena" label="Contraseña" autoComplete="current-password" maxLength={128} required value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
+              <Link className="access__olvido" to="/recuperar">¿Olvidaste tu contraseña?</Link>
             </div>
             {error && <p className="field__error" role="alert">{error}</p>}
             <button type="submit" className="btn btn-primary access__submit" disabled={enviando}>
@@ -120,7 +111,7 @@ export default function Acceso() {
             <button type="button" className="btn btn-ghost access__submit" onClick={() => { setPaso('credenciales'); setCodigo(''); setError('') }}>Volver</button>
           </form>
         )}
-        <p className="access__secure"><Icon name="lock" size={14} /> Tu sesión se cierra sola tras {Number(import.meta.env.VITE_INACTIVIDAD_MINUTOS) || 30} minutos sin actividad.</p>
+        <p className="access__secure"><Icon name="lock" size={14} /> Tu sesión se cierra sola tras {INACTIVIDAD_MIN} minutos sin actividad.</p>
         <p className="access__apply">¿Todavía no eres Partner? <Link to="/postulacion">Postula a la Red</Link></p>
         </div>
       </section>

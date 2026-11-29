@@ -19,6 +19,7 @@ import {
 } from "../../components/Workspace/Workspace.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { api } from "../../lib/api.js";
+import GestionPartner from "./GestionPartner.jsx";
 import { STAGES as ETAPAS } from "../Crm/Crm.jsx";
 
 // Crm exporta objetos {id, name}; esta pantalla los usa como pares [id, nombre].
@@ -38,6 +39,7 @@ export default function Gestion() {
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [tab, setTab] = useTabParam("reportes", ["reportes", "red", "comisiones", "posventa"]);
+  const [partnerId, setPartnerId] = useState(null);
   const [territorio, setTerritorio] = useState(""),
     [moneda, setMoneda] = useState("USD"),
     [desde, setDesde] = useState(""),
@@ -52,6 +54,7 @@ export default function Gestion() {
     try {
       const r = await api.get("/etapas/gestion");
       setData(r.dato);
+      setError("");
     } catch (e) {
       setError(e.message);
     }
@@ -306,6 +309,7 @@ export default function Gestion() {
                     <th>Nivel</th>
                     <th>Estado</th>
                     <th>Cartera</th>
+                    {admin && <th>Gestión</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -335,6 +339,13 @@ export default function Gestion() {
                         }{" "}
                         oportunidades
                       </td>
+                      {admin && (
+                        <td>
+                          <button type="button" className="btn btn-ghost btn-sm" aria-label={`Gestionar a ${p.nombre}`} onClick={() => setPartnerId(p.id)}>
+                            Gestionar
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -342,6 +353,13 @@ export default function Gestion() {
             </div>
           )}
         </section>
+      )}
+      {tab === "red" && admin && data.partners.some((p) => p.id === partnerId) && (
+        <GestionPartner
+          partner={data.partners.find((p) => p.id === partnerId)}
+          onCambio={load}
+          onCerrar={() => setPartnerId(null)}
+        />
       )}
       {tab === "comisiones" && (
         <>

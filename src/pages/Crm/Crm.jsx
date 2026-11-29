@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './Crm.css'
 import PageHeader from '../../components/PageHeader/PageHeader.jsx'
 import Field from '../../components/Field/Field.jsx'
@@ -19,6 +19,8 @@ export const STAGES = [
 const money = (n, m = 'USD') => (n ? `${m} ${Number(n).toLocaleString('es-PE')}` : 'Por cotizar')
 const emptyForm = { empresa: '', contacto: '', sector: '', ciudad: '', necesidad: '', monto: '', moneda: 'USD', proximoPaso: '' }
 
+const sinTildes = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 // CRM Comercial B2B: cada Partner ve solo lo suyo; Líder Regional su territorio; Dirección, todo
 export default function Crm() {
   const { usuario } = useAuth()
@@ -31,9 +33,23 @@ export default function Crm() {
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [notice, setNotice] = useState('')
+  const [falloAviso, setFalloAviso] = useState(false)
   const [owner, setOwner] = useState('todos')
   const [tab, setTab] = useTabParam('oportunidades', ['oportunidades', 'empresas'])
   const [seleccion, setSeleccion] = useState(null)
+  const [editando, setEditando] = useState(null) // oportunidad que se está corrigiendo
+  const [busqueda, setBusqueda] = useState('')
+  const formRef = useRef(null)
+  useEffect(() => {
+    if (showForm) { formRef.current?.scrollIntoView({ block: 'nearest' }); document.getElementById('empresa')?.focus({ preventScroll: true }) }
+  }, [showForm, editando])
+
+  const cerrarFormulario = () => { setShowForm(false); setEditando(null); setForm(emptyForm); setError('') }
+  const editar = (o) => {
+    setForm({ empresa: o.empresa || '', contacto: o.contacto || '', sector: o.sector || '', ciudad: o.ciudad || '', necesidad: o.necesidad || '', monto: o.monto ?? '', moneda: o.moneda || 'USD', proximoPaso: o.proximo_paso || '' })
+    setError(''); setEditando(o); setShowForm(true)
+  }
+  const irAEtapa = (id) => document.getElementById(`etapa-${id}`)?.closest('.crm-col').scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' })
 
   const cargar = () => {
     setEstado({ cargando: true, error: '' })
@@ -45,16 +61,22 @@ export default function Crm() {
   useEffect(cargar, [])
 
   const owners = useMemo(() => (items ? [...new Set(items.map((o) => o.partner_codigo))] : []), [items])
-  const visible = (items || []).filter((o) => (isPartner ? true : owner === 'todos' || o.partner_codigo === owner))
+  const termino = sinTildes(busqueda.trim())
+  const visible = (items || [])
+    .filter((o) => (isPartner ? true : owner === 'todos' || o.partner_codigo === owner))
+    .filter((o) => !termino || sinTildes([o.empresa, o.contacto, o.ciudad, o.necesidad, o.codigo].filter(Boolean).join(' ')).includes(termino))
 
   const move = async (id, etapa) => {
     const anterior = items.find((o) => o.id === id)
     setItems((list) => list.map((o) => (o.id === id ? { ...o, etapa } : o)))
+    setNotice('')
     try {
       await api.patch(`/crm/${id}`, { etapa })
+      setFalloAviso(false)
       setNotice(`${anterior.empresa} pasó a ${STAGES.find((s) => s.id === etapa).name}.`)
     } catch (err) {
       setItems((list) => list.map((o) => (o.id === id ? anterior : o))) // revierte si el servidor lo rechaza
+      setFalloAviso(true)
       setNotice(err instanceof ApiError ? err.message : 'No se pudo mover la oportunidad.')
     }
   }
@@ -64,12 +86,14 @@ export default function Crm() {
     if (form.empresa.trim().length < 2) { setError('Escribe el nombre de la empresa.'); document.getElementById('empresa')?.focus(); return }
     setGuardando(true); setError('')
     try {
-      const r = await api.post('/crm', form)
-      setItems((list) => [r.dato, ...list])
-      setForm(emptyForm); setShowForm(false)
-      setNotice(`Oportunidad ${r.dato.codigo} registrada en Primer contacto.`)
+      const r = editando ? await api.patch(`/crm/${editando.id}`, form) : await api.post('/crm', form)
+      setItems((list) => (editando ? list.map((o) => (o.id === r.dato.id ? r.dato : o)) : [r.dato, ...list]))
+      const mensaje = editando ? `Cambios guardados en ${r.dato.empresa}.` : `Oportunidad ${r.dato.codigo} registrada en Primer contacto.`
+      cerrarFormulario()
+      setFalloAviso(false)
+      setNotice(mensaje)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo registrar la oportunidad.')
+      setError(err instanceof ApiError ? err.message : 'No se pudo guardar la oportunidad.')
     } finally {
       setGuardando(false)
     }
@@ -82,44 +106,60 @@ export default function Crm() {
     <>
       <PageHeader title="CRM de oportunidades"
         description={isPartner ? 'Tus empresas y oportunidades, desde el primer contacto hasta la posventa. Solo ves lo que tú registraste.' : 'Oportunidades de tu alcance, con su Partner de origen.'}
-        actions={isPartner && tab === 'oportunidades' && <button type="button" className="btn btn-primary" aria-expanded={showForm} onClick={() => setShowForm((v) => !v)}>{showForm ? 'Cerrar formulario' : 'Registrar oportunidad'}</button>} />
+        actions={isPartner && tab === 'oportunidades' && <button type="button" className="btn btn-primary" aria-expanded={showForm} onClick={() => (showForm ? cerrarFormulario() : setShowForm(true))}>{showForm ? 'Cerrar formulario' : 'Registrar oportunidad'}</button>} />
 
       <Tabs value={tab} onChange={setTab} items={[['oportunidades', 'Oportunidades'], ['empresas', 'Empresas y contactos']]} />
 
       {tab === 'empresas' && <Empresas isPartner={isPartner} />}
 
       {tab === 'oportunidades' && showForm && (
-        <form className="card crm-form" onSubmit={add} noValidate aria-labelledby="nueva">
-          <h2 id="nueva">Nueva oportunidad</h2>
+        <form ref={formRef} className="card crm-form" autoComplete="off" onSubmit={add} noValidate aria-labelledby="nueva">
+          <h2 id="nueva">{editando ? `Editar · ${editando.empresa}` : 'Nueva oportunidad'}</h2>
           <div className="crm-form__fields">
             <Field id="empresa" label="Empresa" error={error}>
-              {(a) => <input {...a} value={form.empresa} onChange={(e) => { setForm({ ...form, empresa: e.target.value }); setError('') }} />}
+              {(a) => <input {...a} maxLength={160} value={form.empresa} onChange={(e) => { setForm({ ...form, empresa: e.target.value }); setError('') }} />}
             </Field>
-            <Field id="sector" label="Sector">{(a) => <input {...a} value={form.sector} onChange={(e) => setForm({ ...form, sector: e.target.value })} />}</Field>
-            <Field id="ciudad" label="Ciudad">{(a) => <input {...a} value={form.ciudad} onChange={(e) => setForm({ ...form, ciudad: e.target.value })} />}</Field>
-            <Field id="necesidad" label="¿Qué necesita?" hint="Ejemplo: página web, tienda en línea">{(a) => <input {...a} value={form.necesidad} onChange={(e) => setForm({ ...form, necesidad: e.target.value })} />}</Field>
-            <Field id="contacto" label="Persona de contacto">{(a) => <input {...a} value={form.contacto} onChange={(e) => setForm({ ...form, contacto: e.target.value })} />}</Field>
+            <Field id="sector" label="Sector">{(a) => <input {...a} maxLength={80} value={form.sector} onChange={(e) => setForm({ ...form, sector: e.target.value })} />}</Field>
+            <Field id="ciudad" label="Ciudad">{(a) => <input {...a} maxLength={80} value={form.ciudad} onChange={(e) => setForm({ ...form, ciudad: e.target.value })} />}</Field>
+            <Field id="necesidad" label="¿Qué necesita?" hint="Ejemplo: página web, tienda en línea">{(a) => <input {...a} maxLength={160} value={form.necesidad} onChange={(e) => setForm({ ...form, necesidad: e.target.value })} />}</Field>
+            <Field id="contacto" label="Persona de contacto">{(a) => <input {...a} maxLength={120} value={form.contacto} onChange={(e) => setForm({ ...form, contacto: e.target.value })} />}</Field>
             <Field id="monto" label="Importe estimado" hint="Opcional. Hasta dos decimales.">{(a) => <input {...a} type="number" min="0" step="0.01" inputMode="decimal" value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} />}</Field>
             <Field id="moneda" label="Moneda">{(a) => <select {...a} value={form.moneda} onChange={(e) => setForm({ ...form, moneda: e.target.value })}><option value="USD">USD · Dólares</option><option value="PEN">PEN · Soles</option></select>}</Field>
             <Field id="proximoPaso" label="Próximo paso">{(a) => <input {...a} maxLength={160} value={form.proximoPaso} onChange={(e) => setForm({ ...form, proximoPaso: e.target.value })} />}</Field>
           </div>
           <div className="crm-form__actions">
-            <button type="submit" className="btn btn-primary" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar oportunidad'}</button>
+            <button type="submit" className="btn btn-primary" disabled={guardando}>{guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Guardar oportunidad'}</button>
+            <button type="button" className="btn btn-ghost" disabled={guardando} onClick={cerrarFormulario}>Cancelar</button>
           </div>
         </form>
       )}
 
-      {tab === 'oportunidades' && !isPartner && items.length > 0 && (
-        <div className="crm-filter">
-          <label htmlFor="owner">Partner</label>
-          <select id="owner" value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="todos">Todos</option>
-            {owners.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
-        </div>
+      {tab === 'oportunidades' && items.length > 0 && (
+        <>
+          <div className="crm-filter">
+            <label className="crm-buscar">
+              <span className="visually-hidden">Buscar oportunidades</span>
+              <input type="search" name="busqueda" autoComplete="off" placeholder="Buscar empresa, contacto o ciudad…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+            </label>
+            {!isPartner && (
+              <label className="crm-partner">Partner
+                <select value={owner} onChange={(e) => setOwner(e.target.value)}>
+                  <option value="todos">Todos</option>
+                  {owners.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </label>
+            )}
+            <p className="crm-total" aria-live="polite">{visible.length === items.length ? `${items.length} en total` : `${visible.length} de ${items.length}`}</p>
+          </div>
+          <nav className="crm-etapas" aria-label="Ir a una etapa">
+            {STAGES.map((s) => (
+              <button key={s.id} type="button" onClick={() => irAEtapa(s.id)}>{s.name} <span>{visible.filter((o) => o.etapa === s.id).length}</span></button>
+            ))}
+          </nav>
+        </>
       )}
 
-      <p className="visually-hidden" aria-live="polite">{notice}</p>
+      {tab === 'oportunidades' && <div className="crm-aviso"><Notice error={falloAviso}>{notice}</Notice></div>}
 
       {tab !== 'oportunidades' ? null : items.length === 0 ? (
         <Vacio titulo="Todavía no hay oportunidades" texto={isPartner ? 'Registra tu primera oportunidad con el botón de arriba.' : 'Cuando los Partners registren oportunidades, aparecerán aquí.'} icono="briefcase" />
@@ -145,7 +185,10 @@ export default function Crm() {
                       <select id={`stage-${o.id}`} value={o.etapa} onChange={(e) => move(o.id, e.target.value)}>
                         {STAGES.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
                       </select>
-                      <button type="button" className="btn btn-ghost" onClick={() => setSeleccion(o)}>Seguimiento</button>
+                      <div className="crm-card__acciones">
+                        <button type="button" className="btn btn-ghost" onClick={() => setSeleccion(o)}>Seguimiento</button>
+                        {isPartner && <button type="button" className="btn btn-ghost" aria-label={`Editar ${o.empresa}`} onClick={() => editar(o)}>Editar</button>}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -167,7 +210,13 @@ function Seguimientos({ oportunidad, onCerrar }) {
   const [form, setForm] = useState({ tipo: 'llamada', detalle: '', fecha: '' })
   const [busy, setBusy] = useState(false)
   const cargar = () => api.get(`/etapas/oportunidades/${oportunidad.id}/seguimientos`).then((r) => setLista(r.dato)).catch((e) => setError(e.message))
-  useEffect(() => { cargar() }, [oportunidad.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // El panel se abre debajo del tablero: se lleva la vista y el foco hasta él
+  const panelRef = useRef(null)
+  useEffect(() => {
+    setLista(null); setError(''); cargar()
+    panelRef.current?.focus({ preventScroll: true })
+    panelRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [oportunidad.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const guardar = async (e) => {
     e.preventDefault(); setBusy(true); setError('')
     try {
@@ -180,7 +229,7 @@ function Seguimientos({ oportunidad, onCerrar }) {
     try { await api.patch(`/etapas/seguimientos/${id}/completar`); await cargar() } catch (err) { setError(err.message) }
   }
   return (
-    <section className="card work-stack" aria-label={`Seguimiento de ${oportunidad.empresa}`} style={{ marginTop: 'var(--space-5)' }}>
+    <section ref={panelRef} tabIndex={-1} className="card work-stack crm-seguimiento" aria-label={`Seguimiento de ${oportunidad.empresa}`}>
       <div className="work-section-head">
         <h2>Seguimiento · {oportunidad.empresa}</h2>
         <button type="button" className="btn btn-ghost" onClick={onCerrar}>Cerrar</button>
@@ -238,7 +287,7 @@ function Empresas({ isPartner }) {
             <div key={c.id} className="work-row"><div><strong>{c.nombre}</strong>{c.cargo && ` · ${c.cargo}`}<br /><small>{[c.correo, c.telefono].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</small></div></div>
           ))}
           {isPartner && (con.empresaId === e.id ? (
-            <form className="work-fields" onSubmit={(ev) => { ev.preventDefault(); run(() => api.post(`/etapas/empresas/${e.id}/contactos`, con), () => setCon(contactoVacio)) }}>
+            <form className="work-fields" autoComplete="off" onSubmit={(ev) => { ev.preventDefault(); run(() => api.post(`/etapas/empresas/${e.id}/contactos`, con), () => setCon(contactoVacio)) }}>
               <Input label="Nombre" required maxLength={120} value={con.nombre} onChange={(x) => setCon({ ...con, nombre: x.target.value })} />
               <Input label="Cargo" maxLength={100} value={con.cargo} onChange={(x) => setCon({ ...con, cargo: x.target.value })} />
               <Input label="Correo" type="email" maxLength={160} value={con.correo} onChange={(x) => setCon({ ...con, correo: x.target.value })} />

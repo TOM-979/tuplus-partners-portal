@@ -1,0 +1,4 @@
+.clave { position: relative; }
+.clave input:not([type='radio']):not([type='checkbox']) { padding-right: 52px; }
+.clave__ver { position: absolute; right: 4px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.clave__ver:hover { background: var(--bg); color: var(--navy-900); }

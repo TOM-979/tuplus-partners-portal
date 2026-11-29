@@ -1,0 +1,9 @@
+/* Recuperar, restablecer y cambio obligatorio: una sola tarea en una tarjeta centrada */
+.cuenta { display: grid; gap: var(--space-4); width: min(100%, 460px); margin: 0 auto; padding: var(--space-6); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.cuenta h1 { font-size: var(--text-xl); }
+.cuenta > p { color: var(--muted); font-size: var(--text-sm); }
+.cuenta form { display: grid; gap: var(--space-4); margin: 0; }
+.cuenta form .btn { width: 100%; justify-self: stretch; min-height: 48px; }
+.cuenta > .btn { justify-self: start; min-height: var(--touch); }
+.cuenta > .cuenta__ok { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--ok-soft); color: var(--ok); box-shadow: inset 0 0 0 1px #b8dccb; }
+@media (max-width: 480px) { .cuenta { padding: var(--space-5); } }

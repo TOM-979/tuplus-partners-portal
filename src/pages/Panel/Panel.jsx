@@ -13,7 +13,6 @@ import { api, ApiError } from '../../lib/api.js'
 import PanelDireccion from './PanelDireccion.jsx'
 
 const ETAPA_NOMBRE = { contacto: 'Primer contacto', diagnostico: 'Diagnóstico', propuesta: 'Propuesta', negociacion: 'Negociación', cierre: 'Cierre', posventa: 'Posventa' }
-const money = (n) => (n ? `USD ${Number(n).toLocaleString('es-PE')}` : 'Por cotizar')
 
 export default function Panel() {
   const { usuario } = useAuth()
@@ -41,7 +40,11 @@ function PanelPartner() {
 
   const activas = oportunidades.filter((o) => !['cierre', 'posventa'].includes(o.etapa))
   const enNegociacion = oportunidades.filter((o) => o.etapa === 'negociacion').length
-  const pipeline = oportunidades.filter((o) => o.monto && o.etapa !== 'posventa').reduce((s, o) => s + Number(o.monto), 0)
+  // Cada moneda por separado: nunca se suman soles con dólares
+  const porMoneda = oportunidades
+    .filter((o) => Number(o.monto) && o.etapa !== 'posventa')
+    .reduce((acc, o) => ({ ...acc, [o.moneda]: (acc[o.moneda] || 0) + Number(o.monto) }), {})
+  const montos = Object.entries(porMoneda).map(([m, v]) => `${m} ${v.toLocaleString('es-PE')}`)
   const totalLecciones = cursos.reduce((s, c) => s + c.total_lecciones, 0)
   const leccionesHechas = cursos.reduce((s, c) => s + c.lecciones_completadas, 0)
   const cursoSiguiente = cursos.find((c) => c.lecciones_completadas < c.total_lecciones)
@@ -68,7 +71,7 @@ function PanelPartner() {
         <div className="panel-stats">
           <StatCard icon="briefcase" label="Oportunidades activas" value={activas.length} />
           <StatCard icon="target" label="En negociación" value={enNegociacion} />
-          <StatCard icon="coin" label="Monto en proceso" value={money(pipeline)} note="Propuestas con monto registrado" />
+          <StatCard icon="coin" label="Monto en proceso" value={montos[0] || 'Por cotizar'} note={montos.length > 1 ? `Además: ${montos.slice(1).join(' · ')}` : 'Oportunidades con monto registrado'} />
           <StatCard icon="book" label="Avance en la Academia" value={totalLecciones ? `${Math.round((leccionesHechas / totalLecciones) * 100)}%` : '—'} note={totalLecciones ? `${leccionesHechas} de ${totalLecciones} lecciones` : 'Sin cursos todavía'} />
         </div>
 

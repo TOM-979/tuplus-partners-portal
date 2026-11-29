@@ -6,6 +6,8 @@
 }
 .profile-hero__who { display: flex; align-items: center; gap: var(--space-5); min-width: 0; }
 .profile-hero .avatar { width: 76px; height: 76px; font-size: var(--text-xl); box-shadow: 0 0 0 4px rgba(203, 157, 84, 0.25); }
+.profile-hero__who > div { min-width: 0; }
+.profile-hero .badge { max-width: 100%; white-space: normal; }
 .profile-hero h2 { font-size: 1.75rem; letter-spacing: -0.01em; }
 .profile-hero__who p { color: #b9c4d4; font-size: var(--text-sm); margin-top: 2px; overflow-wrap: anywhere; }
 .profile-hero .badge--gold { margin-top: var(--space-3); background: rgba(203, 157, 84, 0.18); color: var(--gold-300); box-shadow: inset 0 0 0 1px rgba(203, 157, 84, 0.3); }
@@ -18,6 +20,8 @@
 .profile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
 .profile-grid > .card { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-6); height: 100%; }
 .profile-wide { grid-column: 1 / -1; }
+.profile-side { display: grid; align-content: start; gap: var(--space-5); }
+.profile-side > .card { display: grid; gap: var(--space-2); padding: var(--space-6); }
 .profile-dl { display: grid; margin: var(--space-2) 0 0; }
 .profile-dl div { display: grid; gap: 2px; padding: var(--space-3) 0; border-top: 1px solid var(--line); transition: background-color 160ms var(--ease-out); }
 .profile-dl div:first-child { border-top: 0; }
@@ -27,8 +31,6 @@
 .profile-next { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; margin-top: var(--space-2); }
 .profile-next svg { color: var(--gold-600); }
 
-.profile-form { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
-.profile-form .btn { justify-self: start; }
 
 /* Accesos rápidos */
 .profile-links { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
@@ -52,6 +54,7 @@
 
 @media (max-width: 1180px) {
   .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-side { grid-column: 1 / -1; }
   .profile-hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
   .profile-hero__facts { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -59,7 +62,8 @@
   .profile-grid { grid-template-columns: minmax(0, 1fr); }
   .profile-hero { padding: var(--space-5); }
   .profile-hero__who { align-items: flex-start; }
+  .profile-hero h2 { font-size: 1.375rem; }
   .profile-hero .avatar { width: 60px; height: 60px; font-size: var(--text-lg); }
   .profile-hero__facts { grid-template-columns: minmax(0, 1fr); }
-  .profile-grid > .card { padding: var(--space-5); }
+  .profile-grid > .card, .profile-side > .card { padding: var(--space-5); }
 }

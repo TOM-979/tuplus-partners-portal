@@ -8,6 +8,8 @@ import { Cargando, ErrorEstado, Vacio } from '../../components/Estado/Estado.jsx
 import { Input, Notice, Tabs, fecha, useTabParam } from '../../components/Workspace/Workspace.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { api } from '../../lib/api.js'
+import Confirmar from '../../components/Confirmar/Confirmar.jsx'
+import { enlaceSeguro } from '../../lib/seguridad.js'
 
 const TIPO_LABEL = { lectura: 'Lectura', video: 'Video', evaluacion: 'Evaluación' }
 const NIVELES = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5']
@@ -145,7 +147,9 @@ function DetalleCurso({ id, admin, onCambio }) {
             <div>
               <p className="panel-list__title">{l.titulo}</p>
               <p className="muted">{TIPO_LABEL[l.tipo]}{l.duracion_min ? ` · ${l.duracion_min} min` : ''}</p>
-              {l.tipo === 'video' && l.contenido && <a href={l.contenido} target="_blank" rel="noopener noreferrer">Abrir video</a>}
+              {l.tipo === 'video' && l.contenido && (enlaceSeguro(l.contenido)
+                ? <a href={enlaceSeguro(l.contenido)} target="_blank" rel="noopener noreferrer">Abrir video</a>
+                : <p className="muted">El enlace de este video no es seguro. Avisa a Dirección.</p>)}
               {l.tipo === 'lectura' && l.contenido && <details><summary>Leer</summary><p className="work-prose">{l.contenido}</p></details>}
             </div>
             {!admin && l.tipo !== 'evaluacion' && (l.completada
@@ -191,6 +195,7 @@ function GestionCursos({ cursos, onCambio }) {
   const [preguntas, setPreguntas] = useState([preguntaVacia()])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pregunta, setPregunta] = useState(null)
 
   const setL = (i, k, v) => setLecciones((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)))
   const setQ = (i, p) => setPreguntas((qs) => qs.map((q, j) => (j === i ? { ...q, ...p } : q)))
@@ -213,8 +218,15 @@ function GestionCursos({ cursos, onCambio }) {
     try { const r = await api.patch(`/etapas/cursos/${c.id}`, { publicado: !c.publicado }); onCambio(r.dato.mensaje) } catch (err) { setError(err.message) }
   }
 
+  const pedirPublicacion = (c) => setPregunta({
+    titulo: c.publicado ? `¿Retirar “${c.titulo}”?` : `¿Publicar “${c.titulo}”?`,
+    texto: c.publicado ? 'Los Partners dejarán de verlo en el catálogo.' : `Lo verán los Partners desde el nivel ${c.nivel}.`,
+    accion: c.publicado ? 'Retirar' : 'Publicar', alConfirmar: () => publicar(c),
+  })
+
   return (
     <div className="work-split">
+      <Confirmar pregunta={pregunta} onCancelar={() => setPregunta(null)} />
       <form className="card work-stack" onSubmit={crear}>
         <h2 className="work-form-title">Nuevo curso</h2>
         <Notice error>{error}</Notice>
@@ -266,7 +278,7 @@ function GestionCursos({ cursos, onCambio }) {
         {cursos.map((c) => (
           <div key={c.id} className="work-row">
             <div><strong>{c.titulo}</strong><br /><small>Nivel {c.nivel} · {c.total_lecciones} lecciones</small></div>
-            <button type="button" className={`btn ${c.publicado ? 'btn-ghost' : 'btn-primary'}`} onClick={() => publicar(c)}>{c.publicado ? 'Retirar' : 'Publicar'}</button>
+            <button type="button" className={`btn ${c.publicado ? 'btn-ghost' : 'btn-primary'}`} onClick={() => pedirPublicacion(c)}>{c.publicado ? 'Retirar' : 'Publicar'}</button>
           </div>
         ))}
       </section>
